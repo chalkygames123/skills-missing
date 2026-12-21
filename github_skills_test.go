@@ -80,6 +80,47 @@ func TestGitHubAPIFailureDiagnostics(t *testing.T) {
 	}
 }
 
+func TestGitHubTokenPrefersEnvironmentAndFallsBackToGitHubCLI(t *testing.T) {
+	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
+		t.Setenv(name, "")
+	}
+
+	t.Run("environment token takes precedence", func(t *testing.T) {
+		t.Setenv("GH_TOKEN", " env-token ")
+		called := false
+
+		token, err := githubToken(t.Context(), func(context.Context, string, ...string) (output, error) {
+			called = true
+			return output{}, nil
+		})
+		if err != nil || token != "env-token" || called {
+			t.Fatalf("token %q, called %t, error %v", token, called, err)
+		}
+	})
+
+	t.Run("uses authenticated GitHub CLI token", func(t *testing.T) {
+		token, err := githubToken(t.Context(), func(_ context.Context, name string, args ...string) (output, error) {
+			if name != "gh" || strings.Join(args, " ") != "auth token" {
+				t.Fatalf("unexpected command: %s %v", name, args)
+			}
+
+			return output{stdout: " cli-token \n"}, nil
+		})
+		if err != nil || token != "cli-token" {
+			t.Fatalf("token %q, error %v", token, err)
+		}
+	})
+
+	t.Run("continues without token when CLI is unavailable", func(t *testing.T) {
+		token, err := githubToken(t.Context(), func(context.Context, string, ...string) (output, error) {
+			return output{}, errors.New("gh not found")
+		})
+		if err != nil || token != "" {
+			t.Fatalf("token %q, error %v", token, err)
+		}
+	})
+}
+
 func TestParseSkillDocumentNameYAMLCompatibility(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

@@ -98,14 +98,23 @@ func (l githubTreeLister) listWithFallback(ctx context.Context, repo, revision s
 	return names, nil
 }
 
-func githubTokenFromEnvironment() string {
+func githubToken(ctx context.Context, run commandRunner) (string, error) {
 	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
 		if token := strings.TrimSpace(os.Getenv(name)); token != "" {
-			return token
+			return token, nil
 		}
 	}
 
-	return ""
+	out, err := run(ctx, "gh", "auth", "token")
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+
+		return "", nil
+	}
+
+	return strings.TrimSpace(out.stdout), nil
 }
 
 func (l githubTreeLister) list(ctx context.Context, repo, revision string, includeInternal bool) ([]string, error) {

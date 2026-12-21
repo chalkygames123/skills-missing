@@ -85,7 +85,13 @@ func main() {
 		warn:     os.Stderr,
 	}
 
-	a.listRemoteSkills = newGitHubTreeLister(githubTokenFromEnvironment(), a.commandWarning)
+	token, err := githubToken(ctx, execute)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	a.listRemoteSkills = newGitHubTreeLister(token, a.commandWarning)
 	if err := a.execute(ctx, os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "skills-missing:", err)
 		os.Exit(1)
