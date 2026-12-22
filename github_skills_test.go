@@ -87,6 +87,7 @@ func TestGitHubTokenPrefersEnvironmentAndFallsBackToGitHubCLI(t *testing.T) {
 
 	t.Run("environment token takes precedence", func(t *testing.T) {
 		t.Setenv("GH_TOKEN", " env-token ")
+
 		called := false
 
 		token, err := githubToken(t.Context(), func(context.Context, string, ...string) (output, error) {
